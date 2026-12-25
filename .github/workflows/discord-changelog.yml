@@ -1,0 +1,97 @@
+name: Discord Changelog
+
+# Posts a clean, custom commit embed to a Discord channel on every push.
+# Setup:
+#   1. In Discord: Channel Settings -> Integrations -> Webhooks -> New Webhook,
+#      copy the URL.
+#   2. In GitHub: Repo Settings -> Secrets and variables -> Actions ->
+#      New repository secret, name it DISCORD_WEBHOOK, paste the URL.
+#   3. Place this file at .github/workflows/discord-changelog.yml in your repo.
+
+on:
+  push:
+    branches:
+      - "**" # every branch; tags aren't announced
+
+jobs:
+  notify:
+    # A deleted branch has no commits to announce
+    if: github.event.deleted != true
+    runs-on: ubuntu-latest
+    steps:
+      - name: Send commit embed to Discord
+        env:
+          DISCORD_WEBHOOK: ${{ secrets.DISCORD_WEBHOOK }}
+          AUTHOR: ${{ github.event.head_commit.author.username || github.event.head_commit.author.name }}
+          AUTHOR_URL: ${{ github.event.sender.html_url }}
+          AVATAR: ${{ github.event.sender.avatar_url }}
+          REPO_NAME: ${{ github.event.repository.name }}
+          REPO_FULL: ${{ github.event.repository.full_name }}
+          BRANCH: ${{ github.ref_name }}
+          COMMITS: ${{ toJSON(github.event.commits) }}
+          COMPARE_URL: ${{ github.event.compare }}
+          TIMESTAMP: ${{ github.event.head_commit.timestamp }}
+        run: |
+          if [ -z "$DISCORD_WEBHOOK" ]; then
+            echo "DISCORD_WEBHOOK secret is not set – skipping."
+            exit 0
+          fi
+
+          if [ "$(jq 'length' <<< "$COMMITS")" -eq 0 ]; then
+            echo "The push has no new commits – skipping."
+            exit 0
+          fi
+
+          # Discord caps an embed's description at 4096 characters, and a
+          # ``` inside a message would close the code block early.
+          payload="$(jq -n \
+            --arg author      "$AUTHOR" \
+            --arg author_url  "$AUTHOR_URL" \
+            --arg avatar      "$AVATAR" \
+            --arg repo_name   "$REPO_NAME" \
+            --arg repo_full   "$REPO_FULL" \
+            --arg branch      "$BRANCH" \
+            --argjson commits "$COMMITS" \
+            --arg compare_url "$COMPARE_URL" \
+            --arg timestamp   "$TIMESTAMP" \
+            '
+            def clean: gsub("```"; "ʼʼʼ");
+            def clip($n): if length > $n then .[0:$n] + "…" else . end;
+            ($commits | length) as $count
+            | (if $count == 1 then
+                "**Commit Info:**\n```\n" + ($commits[0].message | clean | clip(3000)) + "\n```\n"
+                + "`" + $commits[0].id[0:7] + "` ‒ [View changes](" + $commits[0].url + ")"
+              else
+                ([$commits[0:10][] | "[`" + .id[0:7] + "`](" + .url + ") " + (.message | split("\n")[0] | clean | clip(150))] | join("\n"))
+                + (if $count > 10 then "\n…and \($count - 10) more" else "" end)
+                + "\n\n[View changes](" + $compare_url + ")"
+              end) as $changes
+            | {
+                embeds: [
+                  {
+                    title: ((if $count == 1 then "New Commit" else "\($count) New Commits" end) + " (push) ‒ " + $repo_name),
+                    url: $compare_url,
+                    color: 5213685,
+                    author: {
+                      name: $author,
+                      url: $author_url,
+                      icon_url: $avatar
+                    },
+                    description: (
+                      "**Developer:** `" + $author + "`\n" +
+                      "**Repository:** `" + $repo_full + "`\n\n" +
+                      $changes
+                    ),
+                    footer: {
+                      text: ($branch + " ‒ " + $author),
+                      icon_url: $avatar
+                    },
+                    timestamp: (if $timestamp == "" then null else $timestamp end)
+                  }
+                ]
+              }
+            ')"
+
+          curl -sS --fail-with-body -X POST "$DISCORD_WEBHOOK" \
+            -H "Content-Type: application/json" \
+            -d "$payload"

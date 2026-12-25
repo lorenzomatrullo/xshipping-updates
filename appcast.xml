@@ -2,5 +2,30 @@
 <rss version="2.0" xmlns:sparkle="http://www.andymatuschak.org/xml-namespaces/sparkle">
   <channel>
     <title>Xshipping Updates</title>
+    <item>
+      <title>Version 1.0.1</title>
+      <sparkle:version>2</sparkle:version>
+      <sparkle:shortVersionString>1.0.1</sparkle:shortVersionString>
+      <sparkle:minimumSystemVersion>27.0</sparkle:minimumSystemVersion>
+      <description><![CDATA[
+<h2>Xshipping v1.0.1 (build 2)</h2>
+<h3>Features</h3>
+<ul>
+  <li>Take your Mac app from Xcode project to download, one step at a time</li>
+  <li>Check signing, and set up certificates and notarization</li>
+  <li>Set up automatic updates with Sparkle</li>
+  <li>Set the version and build for your app and its extensions</li>
+  <li>Create a signed disk image or installer package</li>
+  <li>Notarize your app and publish it on GitHub</li>
+</ul>
+]]></description>
+      <sparkle:criticalUpdate />
+      <pubDate>Fri, 25 Dec 2026 21:35:14 +0100</pubDate>
+      <enclosure
+        url="https://github.com/lorenzomatrullo/xshipping-updates/releases/download/latest/Xshipping-1.0.1-2.zip"
+        type="application/octet-stream"
+        length="3545824"
+        sparkle:edSignature="kPmIy0iF9sNhFiTUNZgUkI3TA1MNX3dLUnNH1PFhydsVF3ctmIxAKcgNN9KeKSO4hgjBLTUSX3tCOq4GBDHDAw==" />
+    </item>
   </channel>
 </rss>
